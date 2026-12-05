@@ -14,6 +14,7 @@ export default function Admin() {
   const [pageSize, setPageSize] = useState(() => { try { return Number(localStorage.getItem('admin_page_size')) || 25; } catch { return 25; } });
   useEffect(() => { setPage(1); }, [filter, pageSize, list.length]);            // back to page 1 when the set changes
   useEffect(() => { try { localStorage.setItem('admin_page_size', String(pageSize)); } catch { /* ignore */ } }, [pageSize]);
+  const [editing, setEditing] = useState(null);   // { id, full_name, entry_code } of the row being edited
   const [importing, setImporting] = useState(false);
   const [replaceOnImport, setReplaceOnImport] = useState(false);
 
@@ -152,18 +153,35 @@ export default function Admin() {
               {pageRows.length === 0 && (
                 <tr><td colSpan={5} className="muted">{list.length === 0 ? 'No participants yet — add names or import a file.' : 'No names match your search.'}</td></tr>
               )}
-              {pageRows.map((p) => (
+              {pageRows.map((p) => (editing?.id === p.id ? (
+                <EditRow
+                  key={p.id}
+                  draft={editing}
+                  onChange={setEditing}
+                  onCancel={() => setEditing(null)}
+                  onSave={() => {
+                    const body = { full_name: editing.full_name.trim(), entry_code: editing.entry_code.trim() };
+                    if (!body.full_name) { setError('Name cannot be empty.'); return; }
+                    run(() => api.updateParticipant(p.id, body), (r) => `Updated: ${r.full_name}`).then(() => setEditing(null));
+                  }}
+                />
+              ) : (
                 <tr key={p.id}>
                   <td>{p.id}</td><td>{p.full_name}</td><td><code>{p.entry_code}</code></td>
                   <td>{p.is_winner ? <b className="ok-text">WINNER</b> : 'in pool'}</td>
-                  <td>
+                  <td className="row-actions">
+                    <button className="btn-secondary btn-small" disabled={locked || p.is_winner}
+                      title={locked ? 'Locked while a draw is in progress' : 'Edit this participant'}
+                      onClick={() => { setError(''); setMsg(''); setEditing({ id: p.id, full_name: p.full_name, entry_code: p.entry_code }); }}>
+                      Edit
+                    </button>
                     <button className="btn-danger" disabled={locked || p.is_winner}
                       onClick={() => run(() => api.removeParticipant(p.id), `Removed: ${p.full_name}`)}>
                       Remove
                     </button>
                   </td>
                 </tr>
-              ))}
+              )))}
             </tbody>
           </table>
         </div>
@@ -179,6 +197,45 @@ export default function Admin() {
 
       <ResetSection status={status} run={run} />
     </div>
+  );
+}
+
+/** Inline editor for one participant row: Enter saves, Escape cancels. */
+function EditRow({ draft, onChange, onSave, onCancel }) {
+  const onKey = (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); onSave(); }
+    if (e.key === 'Escape') { e.preventDefault(); onCancel(); }
+  };
+  return (
+    <tr className="editing">
+      <td>{draft.id}</td>
+      <td>
+        <input
+          className="edit-input"
+          value={draft.full_name}
+          onChange={(e) => onChange({ ...draft, full_name: e.target.value })}
+          onKeyDown={onKey}
+          maxLength={150}
+          aria-label="Full name"
+          autoFocus
+        />
+      </td>
+      <td>
+        <input
+          className="edit-input edit-code"
+          value={draft.entry_code}
+          onChange={(e) => onChange({ ...draft, entry_code: e.target.value })}
+          onKeyDown={onKey}
+          maxLength={32}
+          aria-label="Entry code"
+        />
+      </td>
+      <td className="muted">editing…</td>
+      <td className="row-actions">
+        <button className="btn-primary btn-small" onClick={onSave}>Save</button>
+        <button className="btn-secondary btn-small" onClick={onCancel}>Cancel</button>
+      </td>
+    </tr>
   );
 }
 

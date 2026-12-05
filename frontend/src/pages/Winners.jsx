@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import PageHeader from '../components/PageHeader.jsx';
+import WinnersListModal, { groupByDraw } from '../components/WinnersListModal.jsx';
+import WinnerModal from '../components/WinnerModal.jsx';
+
+// Reuse the Live Draw winner screen for a past draw: the final "WINNERS" view with one card per name
+const EMPTY_REEL = { current: { rows: [], pos: 0 } };
+const toDraws = (rows) => rows.map((w) => ({ draw_id: w.draw_id, draw_order: w.draw_order, winner: { full_name: w.full_name } }));
 
 const POLL_MS = 3000;
 
@@ -10,6 +16,8 @@ export default function Winners() {
   const [status, setStatus] = useState(null);
   const [error, setError] = useState('');
   const [updatedAt, setUpdatedAt] = useState(null);
+  const [listOpen, setListOpen] = useState(false);
+  const [present, setPresent] = useState(null);   // winners of the draw being shown on the big screen
 
   useEffect(() => {
     let alive = true;
@@ -31,13 +39,25 @@ export default function Winners() {
   }, []);
 
   const latest = winners[winners.length - 1];
+  const latestDraw = winners.length ? groupByDraw(winners).at(-1) : null;
+  const presented = present ? toDraws(present) : null;
 
   return (
     <div className="pg">
       <PageHeader
         title="Winners"
         subtitle="Official list of drawn names, in the order they were drawn. Updates live."
-        right={updatedAt && <span className="pg-live"><span className="pg-live-dot" aria-hidden="true" />Live · updated {updatedAt.toLocaleTimeString()}</span>}
+        right={(
+          <>
+            {updatedAt && <span className="pg-live"><span className="pg-live-dot" aria-hidden="true" />Live · updated {updatedAt.toLocaleTimeString()}</span>}
+            <button className="pg-list-btn pg-list-btn-ghost" onClick={() => latestDraw && setPresent(latestDraw.winners)} disabled={!latestDraw} title="Show the latest draw on the big winner screen">
+              <span aria-hidden="true">🎉</span> Present Latest Draw
+            </button>
+            <button className="btn-primary pg-list-btn" onClick={() => setListOpen(true)} disabled={winners.length === 0}>
+              <span aria-hidden="true">🏆</span> List of Winners
+            </button>
+          </>
+        )}
       />
 
       <section className="ld-stats" aria-label="Draw statistics">
@@ -47,6 +67,23 @@ export default function Winners() {
       </section>
 
       {error && <p className="error">{error}</p>}
+
+      <WinnersListModal open={listOpen} winners={winners} onClose={() => setListOpen(false)} onPresent={(d) => setPresent(d.winners)} paused={!!present} />
+      {presented && (
+        <WinnerModal
+          open
+          phase="revealed"
+          display={presented[presented.length - 1].winner.full_name}
+          reel={EMPTY_REEL}
+          reelRows={[]}
+          current={presented[presented.length - 1]}
+          revealed={presented}
+          total={presented.length}
+          done
+          burst={1}
+          onClose={() => setPresent(null)}
+        />
+      )}
 
       {latest && (
         <section className="pg-spotlight" aria-label="Latest winner">

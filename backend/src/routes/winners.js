@@ -23,7 +23,7 @@ const ALGORITHM_TEXT = [
 router.get('/', async (req, res, next) => {
   try {
     const [rows] = await pool.query(
-      `SELECT w.id AS draw_id, w.draw_order, w.drawn_at, w.pool_size, w.random_index,
+      `SELECT w.id AS draw_id, w.draw_order, w.drawn_at, w.pool_size, w.random_index, w.pick_index,
               w.draw_seed, w.snapshot_hash, w.verification_hash,
               p.id AS participant_id, p.full_name, p.entry_code
        FROM winners w JOIN participants p ON p.id = w.participant_id

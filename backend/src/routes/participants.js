@@ -165,6 +165,42 @@ router.post('/bulk', requireAdmin, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// Admin: edit a participant's name (and optionally entry code) — ONLY before the draw starts,
+// so every recorded pool snapshot keeps matching the live list (same rule as add / remove).
+router.patch('/:id', requireAdmin, async (req, res, next) => {
+  try {
+    if (await drawHasStarted()) {
+      return res.status(409).json({ error: 'The draw has already started. Participants can no longer be edited.' });
+    }
+    const id = Number(req.params.id);
+    const [[row]] = await pool.query('SELECT id, full_name, entry_code FROM participants WHERE id = ?', [id]);
+    if (!row) return res.status(404).json({ error: 'Participant not found.' });
+
+    const fullName = req.body?.full_name != null ? String(req.body.full_name).trim() : row.full_name;
+    const entryCode = req.body?.entry_code != null ? String(req.body.entry_code).trim() : row.entry_code;
+    if (!fullName) return res.status(400).json({ error: 'full_name is required.' });
+    if (fullName.length > 150) return res.status(400).json({ error: 'Name longer than 150 characters.' });
+    if (!entryCode) return res.status(400).json({ error: 'entry_code cannot be empty.' });
+
+    // One person = one ticket: the new name must not collide with anyone else in the pool
+    if (nameKey(fullName) !== nameKey(row.full_name) && !req.body?.allow_duplicate) {
+      const [others] = await pool.query('SELECT full_name FROM participants WHERE id <> ?', [id]);
+      if (others.some((o) => nameKey(o.full_name) === nameKey(fullName))) {
+        return res.status(409).json({
+          error: `"${fullName}" is already in the pool. If this is a different person with the same name, add a distinguishing detail (e.g. a middle initial).`,
+          duplicate: true,
+        });
+      }
+    }
+    await pool.query('UPDATE participants SET full_name = ?, entry_code = ? WHERE id = ?', [fullName, entryCode, id]);
+    const [[updated]] = await pool.query('SELECT id, full_name, entry_code, is_winner, created_at FROM participants WHERE id = ?', [id]);
+    res.json(updated);
+  } catch (e) {
+    if (e.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'That entry code is already used by another participant.' });
+    next(e);
+  }
+});
+
 // Admin: remove EVERY participant — ONLY before the draw starts. Used to start a fresh list.
 router.delete('/', requireAdmin, async (req, res, next) => {
   try {

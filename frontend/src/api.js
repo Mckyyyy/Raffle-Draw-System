@@ -41,6 +41,7 @@ export const api = {
     if (!res.ok) throw new Error(data.detail ? `${data.error}\n${data.detail}` : data.error || `HTTP ${res.status}`);
     return data;
   },
+  updateParticipant: (id, body) => request(`/participants/${id}`, { method: 'PATCH', body, headers: adminHeaders() }),
   removeParticipant: (id) => request(`/participants/${id}`, { method: 'DELETE', headers: adminHeaders() }),
   removeAllParticipants: () => request('/participants', { method: 'DELETE', headers: adminHeaders() }),
   reset: (note) => request('/admin/reset', { method: 'POST', body: { note }, headers: adminHeaders() }),
