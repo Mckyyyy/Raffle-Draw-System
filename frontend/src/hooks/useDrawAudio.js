@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import fullUrl from '../assets/musicraffle.mp3';
-import shortUrl from '../assets/musicraffle-short.mp3';
 
 const STORAGE_KEY = 'draw_sound_muted';
 const FULL = 0.9;   // volume during the shuffle
@@ -10,9 +9,7 @@ const FULL = 0.9;   // volume during the shuffle
  *
  * musicraffle.mp3 (12.7 s) is a slot-machine roll: a fast rattle, ticks that
  * slow down, a "stop" hit at 9.2 s, then a fanfare chord (10.2–10.7 s) and a
- * quiet tail. musicraffle-short.mp3 (6.15 s) is the same track with the middle
- * of the roll cut out (0–1.62 s spliced onto 6.85 s onward) so later names in a
- * batch don't take as long; its stop hit is at 3.95 s.
+ * quiet tail. The full track is used for every name in a batch.
  *
  * The name shuffle is driven by these tables: before DECEL_FROM_S the names
  * roll continuously (the hits are too fast to tell apart), from DECEL_FROM_S on
@@ -36,14 +33,6 @@ export const TRACKS = {
       4.15, 4.27, 4.37, 4.50, 4.77, 4.92, 5.07, 5.22, 5.37, 5.55, 5.75, 5.95, 6.15, 6.37, 6.62,
       6.87, 7.17, 7.45, 7.85, 8.25, 8.70,
     ],
-  },
-  short: {
-    url: shortUrl,
-    DECEL_FROM_S: 1.6,
-    REVEAL_S: 3.95,
-    FANFARE_END_S: 5.45,
-    END_S: 6.15,
-    TICKS_S: [...rattle(1.6), 1.62, 1.92, 2.20, 2.60, 3.00, 3.45],
   },
 };
 
@@ -129,7 +118,7 @@ export function useDrawAudio() {
   }, []);
 
   /**
-   * Play the given track ('full' | 'short') from the top, uninterrupted, for one
+   * Play the full track from the top, uninterrupted, for one
    * shuffle round. Resolves to a clock: () => seconds since the round started.
    * While the audio is audibly playing the clock is re-anchored to the audio
    * position, so the shuffle can never drift away from the music.

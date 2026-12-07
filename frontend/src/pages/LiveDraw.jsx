@@ -7,19 +7,13 @@ import { useDrawAudio, TRACKS } from '../hooks/useDrawAudio.js';
 import { browserNonce } from '../verify.js';
 import lguLogo from '../assets/LGU_LOGO.png';
 
-// Every name is drawn to one uninterrupted play of a music track: the reel of names spins up
+// Every name is drawn to one uninterrupted play of the full music track: the reel of names spins up
 // through the fast roll, steps on the drum hits and the winner lands on the "stop" hit (see
 // TRACKS in useDrawAudio.js). EVERY name in the pool passes through the reel within that time,
-// so the reel's speed follows the pool size. The first name of a batch always gets the full
-// roll; later names use the shorter cut whenever the whole pool still fits it at a readable
-// speed, otherwise they get the full roll too.
-const REEL_MAX_ROWS_PER_S = 60;   // above this the short cut is too fast to read → use the full roll
+// so the reel's speed follows the pool size. Every name in the batch uses the same full roll.
 const REEL_MIN_ROWS_PER_S = 25;   // slower than this the roll looks lazy (small pools cycle several times)
 const REEL_SPINUP_S = 0.4;        // the reel accelerates over this long at the start
 const REEL_TAIL_ROWS = 4;         // names shown below the winner at the stop, so the end is not telegraphed
-const fastEndOf = (track) => track.TICKS_S.find((t) => t >= track.DECEL_FROM_S) ?? track.REVEAL_S;
-const reelCapacity = (track) => Math.floor(REEL_MAX_ROWS_PER_S * (fastEndOf(track) - REEL_SPINUP_S / 2));
-const trackFor = (idx, poolSize) => (idx === 0 || poolSize > reelCapacity(TRACKS.short) ? 'full' : 'short');
 const pauseAfter = (kind) => Math.round((TRACKS[kind].FANFARE_END_S - TRACKS[kind].REVEAL_S) * 1000) + 200; // let the fanfare finish
 const PAUSE_LAST_MS = 2600;      // the final name gets a longer highlighted moment before the summary appears
 
@@ -208,7 +202,7 @@ export default function LiveDraw() {
       if (!aliveRef.current) return;
       setCurrent(d);
       if (names.length === 0) names = [d.winner.full_name];
-      const kind = trackFor(idx, names.length);
+      const kind = 'full';
       const plan = planShuffle(names, d.winner.full_name, TRACKS[kind]);
       const clock = await audio.startRound(kind);      // track restarts from the top for every name
       await runShuffle(plan, clock);
